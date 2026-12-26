@@ -1,0 +1,23 @@
+import json, re, concurrent.futures as cf
+keys = json.load(open('/tmp/keys.json'))
+B = 50
+batches = [keys[i:i+B] for i in range(0, len(keys), B)]
+def run(b):
+    prompt = ("Translate these English UI strings of a Windows desktop app (QuickRing, a circular launcher with slots/hub/ring) into natural Russian. "
+      "Rules: keep {placeholders} like {n},{a},{key} exactly unchanged; keep newlines (\\n) and punctuation/quotes style “ ”; keep brand names, 'Windows', file extensions, key names (Ctrl, Alt, Shift, Esc), emoji and symbols (✓ ▶ ↶ ↷ ＋ …) as is; "
+      "UI imperative style (e.g. 'Сохранить'). Return ONLY a JSON object mapping each exact English string to its Russian translation, no markdown.\n\n" + json.dumps(b, ensure_ascii=False))
+    for _ in range(3):
+        r, e = invoke_llm(prompt, model='sonnet', timeout_s=300, max_output_tokens=16000)
+        if e or not r: continue
+        m = re.search(r'\{.*\}', r, re.S)
+        try:
+            d = json.loads(m.group(0))
+            if all(k in d for k in b): return d
+            miss = [k for k in b if k not in d]
+        except Exception as ex: pass
+    return {}
+out = {}
+with cf.ThreadPoolExecutor(6) as ex:
+    for d in ex.map(run, batches): out.update(d)
+json.dump(out, open('/tmp/ru.json','w'), ensure_ascii=False, indent=0)
+print(len(out), len(keys), [k for k in keys if k not in out][:5])

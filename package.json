@@ -1,0 +1,85 @@
+{
+  "name": "quickring",
+  "productName": "QuickRing",
+  "version": "1.6.0",
+  "description": "QuickRing — a circular quick-access overlay for Windows 10/11",
+  "main": "src/main/main.js",
+  "type": "module",
+  "author": "QuickRing",
+  "license": "MIT",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "dev": "electron . --dev",
+    "test": "node --test \"tests/*.test.js\"",
+    "test:smoke": "node tests/smoke/run-smoke.js",
+    "bench:cpu": "node tests/smoke/run-bench.js",
+    "check": "node tools/check-syntax.js",
+    "build": "electron-builder --win nsis portable --x64",
+    "build:win": "electron-builder --win nsis --x64",
+    "build:portable": "electron-builder --win portable --x64"
+  },
+  "dependencies": {
+    "koffi": "2.16.4"
+  },
+  "devDependencies": {
+    "electron": "39.8.10",
+    "electron-builder": "26.18.0"
+  },
+  "build": {
+    "appId": "app.quickring.desktop",
+    "productName": "QuickRing",
+    "copyright": "QuickRing",
+    "directories": {
+      "output": "dist",
+      "buildResources": "assets/icons"
+    },
+    "files": [
+      "src/**/*",
+      "assets/**/*",
+      "package.json",
+      "!**/*.map",
+      "!node_modules/koffi/build/koffi/{darwin,freebsd,linux,musl,openbsd}_*/**",
+      "!node_modules/koffi/build/koffi/win32_{arm64,ia32}/**",
+      "!node_modules/koffi/src/**",
+      "!node_modules/koffi/doc/**",
+      "!node_modules/koffi/vendor/**",
+      "!node_modules/koffi/lib/**"
+    ],
+    "asarUnpack": [
+      "node_modules/koffi/**"
+    ],
+    "win": {
+      "icon": "assets/icons/icon.ico",
+      "signAndEditExecutable": false,
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "QuickRing",
+      "installerIcon": "assets/icons/icon.ico",
+      "uninstallerIcon": "assets/icons/icon.ico",
+      "artifactName": "QuickRing-Setup-${version}.${ext}"
+    },
+    "portable": {
+      "artifactName": "QuickRing-Portable-${version}.${ext}"
+    }
+  }
+}

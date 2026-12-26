@@ -1,129 +1,48 @@
-# Хаммам бот
+# QuickRing
 
-Каркас Telegram-бота на aiogram3 + Supabase под все 8 описанных функций.
+A circular quick-access launcher for Windows 10 and 11. A small hub floats above your windows; click it and a ring of your apps, files and websites opens around it.
 
-## Структура
-```
-config.py           — весь баланс игры (здания, материалы, уровни, перерождения, аукцион)
-database.py         — асинхронная обёртка над Supabase
-schema.sql           — SQL для Supabase (выполнить в SQL Editor)
-keyboards.py         — инлайн-клавиатуры
-handlers/
-  start.py           — /start, регистрация, профиль
-  buildings.py        — список зданий, сбор дохода, ремонт, апгрейды (функции 1, 4, 6)
-  loot.py             — случайное заброшенное здание (функция 2)
-  rebirth.py           — перерождения (функция 3)
-  auction.py           — групповой аукцион зданий "от банка" (функция 5)
-  market.py            — покупка/продажа зданий между игроками (функция 7)
-  levels.py             — начисление уровней (функция 6, вызывается из buildings.py)
-main.py               — точка входа
-requirements.txt
-```
+<!-- Add a GIF, then uncomment: ![QuickRing](docs/screenshots/demo.gif) -->
 
-## Установка
+## Features
+
+- Up to 8 slots for apps, files, folders, websites and commands
+- Find an app just by typing its name
+- Circle to Search: select part of the screen and ask an AI (needs your own API key or server)
+- Translate text directly on the image
+- Themes and a visual design editor
+- English and Russian interface
+
+## Installation
+
+Download the `Portable` or `Setup` build from **Releases**. The builds are not code-signed, so Windows SmartScreen may show a warning.
+
+## Controls
+
+| Action | Result |
+|---|---|
+| Click the hub | Open or close the ring |
+| Hold the hub | Circle to Search |
+| Drag with the mouse wheel button | Move QuickRing |
+| Right-click the hub | Settings |
+| `Ctrl+Alt+Space` | Open the ring from the keyboard |
+
+## Privacy
+
+The selected area is sent to your chosen AI service only after you press **Send**. API keys are stored encrypted on your computer.
+
+## Build from source
+
+Requires Node.js 20 or newer.
+
 ```bash
-pip install -r requirements.txt
-```
-Задать переменные окружения (или вписать напрямую в config.py):
-```
-BOT_TOKEN=токен_от_BotFather
-SUPABASE_URL=https://xxxx.supabase.co
-SUPABASE_KEY=service_role_ключ (не anon, т.к. пишем с бэкенда)
-```
-В Supabase → SQL Editor выполнить `schema.sql`.
-
-Запуск:
-```bash
-python main.py
+npm install
+npm start
+npm run build
 ```
 
-## Как устроена экономика
+More details: [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md)
 
-**Здания и доход (функции 1, 4).** У каждого здания есть `base_income_h` — доход в час.
-Реальный доход = `base_income_h × множитель_состояния × множитель_перерождения`.
-Множитель состояния: сломано = 0, починено = ×1, апгрейд 1 = ×1.5, апгрейд 2 = ×2.
-Доход не начисляется "тикером" — копится пассивно и списывается кнопкой "Забрать доход"
-(максимум за 24 часа простоя, чтобы не абузили офлайн-фарм — поправьте `_pending_income` в
-`buildings.py`, если нужна другая логика).
+## License
 
-**Заброшенное здание (функция 2).** В `config.py` — `LOOTABLE_BUILDINGS`. Бесплатная попытка раз
-в `LOOT_BOX_FREE_COOLDOWN_H` часов с 50% шансом на успех (можно убрать шанс, если хотите 100%
-после кулдауна), либо гарантированная покупка за `LOOT_BOX_PRICE`. Здание выпадает в состоянии
-"сломано" — нужно чинить материалами.
-
-**Перерождения (функция 3).** Открываются на 30 уровне. Сбрасывают здания/деньги/материалы,
-дают множитель дохода, стартовый капитал и бонус очков уровня. Данные — в `REBIRTHS`.
-
-**Уровни (функция 6).** 30 уровней, очки для перехода на уровень n = `50 × 2^(n-1)`,
-награда деньгами = `20 × 1.5^(n-1)`. Сейчас 1 очко уровня начисляется за каждые 100₽ собранного
-дохода (`buildings.py: add_points_and_check_levelup(..., income // 100, ...)`) — поменяйте делитель,
-если нужна другая скорость прокачки.
-
-**Материалы и апгрейды (функция 6).** В `MATERIALS` — единая таблица цен, в каждом здании
-(`BUILDINGS[code]["upgrades"]`) — список из 2 наборов материалов на апгрейды плюс `repair_cost`
-на самый первый ремонт. Я подобрал материалы по смыслу (плитка/мрамор — для хаммама и салона,
-мех/ткань — для furry club, станок/проводка — для завода и т.д.) и держал стоимость апгрейдов
-на уровне ~15% (апгрейд 1) и ~35% (апгрейд 2) от цены здания, как вы и просили "относительно
-здания". Список и цифры — в комментариях `config.py`, легко пересчитать под других условиях.
-
-**Аукцион (функция 5).** `/auction <код_здания>` в чате — 3 минуты сбора участников (кнопка
-"Участвовать"), при 2+ участниках начинаются торги: любой участник поднимает цену минимум на 5%,
-каждая ставка продлевает раунд на 60 секунд, при отсутствии новых ставок побеждает последний
-поднявший цену. ⚠️ Таймеры сейчас живут в памяти процесса (`asyncio.create_task`) — если планируете
-несколько инстансов бота или частые рестарты, вынесите это в APScheduler + БД-персистентность.
-
-**Рынок (функция 7).** Кнопка "Выставить на продажу" в карточке здания создаёт лот по базовой
-цене здания, дальше можно поменять командой `/setprice <id лота> <цена>`. Покупка — через
-меню "🛒 Рынок".
-
-## Картинки зданий (для вашего репозитория)
-Договорился с числовой схемой, которую вы описали:
-```
-1 = массажный салон      1.1 = починен   1.2 = апгрейд 1   1.3 = апгрейд 2 (макс)
-2 = furry club            и т.д. по той же схеме
-3 = сарай                  (сарай выдаётся сразу в состоянии 1, картинки "3" может не быть)
-4 = хаммам
-5 = баня
-6 = завод
-```
-Я расширил вашу схему "сломано / почин­ено" до 4 состояний (0..3), т.к. апгрейдов у здания два.
-Если у вас в репозитории только 2 картинки на здание (сломано/почин­ено, без визуала апгрейдов) —
-скажите, я упрощу `state` до 2 значений и уберу визуальную разницу для апгрейдов (апгрейды тогда
-будут влиять только на доход, без смены картинки).
-
-Отправка самих картинок в `Message.answer_photo` в хендлерах пока не подключена — нужно либо
-хранить прямые URL на сырые файлы в GitHub (`raw.githubusercontent.com/.../{image_number}.png`),
-либо положить их локально и подключить `FSInputFile`. Скажите, как вы их называете (расширение,
-путь), и я допишу вывод картинок в `building_detail`.
-
-## Деплой на Render
-
-**Вариант 1 — Background Worker (платно, ~$7/мес, рекомендуется).**
-Порт слушать не нужно — просто добавь переменную `RUN_HEALTHCHECK_SERVER=false`, чтобы не
-поднимать лишний сервер.
-- New → Background Worker
-- Build Command: `pip install -r requirements.txt`
-- Start Command: `python main.py`
-- Environment: `BOT_TOKEN`, `SUPABASE_URL`, `SUPABASE_KEY`, `RUN_HEALTHCHECK_SERVER=false`
-
-**Вариант 2 — Web Service (бесплатный тариф).**
-Render требует открытый HTTP-порт, иначе решает, что деплой упал, и "усыпляет" сервис после
-15 минут простоя (а на бесплатном тарифе ещё и сам процесс останавливает при простое — это
-ломает таймеры аукциона, если раунд идёт в момент "сна"). В `main.py` уже поднят health-check
-сервер на `aiohttp`, который слушает порт из переменной `PORT` (Render передаёт её сам).
-- New → Web Service
-- Build Command: `pip install -r requirements.txt`
-- Start Command: `python main.py`
-- Environment: `BOT_TOKEN`, `SUPABASE_URL`, `SUPABASE_KEY` (переменную `RUN_HEALTHCHECK_SERVER`
-  не трогай — по умолчанию `true`)
-- Health Check Path в настройках Render: `/health`
-
-Если бот "засыпает" на бесплатном тарифе и это мешает (например, аукционы обрываются) —
-переходи на Background Worker.
-
-## Что стоит доделать под себя
-- Хранение картинок и их подстановка в карточки зданий (см. выше).
-- Персистентность активных аукционов, если бот будет часто перезапускаться.
-- Возможно, ограничение частоты `/auction` и защита от спама лотов на рынке.
-- Проверка, что во время активного аукциона здание не уходит "в никуда", если у победителя
-  внезапно не хватило денег (сейчас просто отменяется — можно передавать следующему по цене).
+[MIT](LICENSE)
